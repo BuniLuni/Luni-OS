@@ -1155,6 +1155,7 @@ async function admin(b){
  const NEED={Users:'ban',Chat:'delete_messages',Apps:'delete_apps',Announce:'announce',Settings:'site_settings',Log:'view_audit',Roles:'manage_roles',Emojis:'manage_emojis',Channels:'manage_channels',Stats:'admin_panel',Notify:'notify',Roleplay:'admin_panel',Reports:'admin_panel',Bots:'manage_bots'};
  const keys=Object.keys(T).filter(k=>can(NEED[k])||(k==='Users'&&can('manage_roles')));
  keys.forEach(k=>bar.append(h('button',{on:{click:()=>{pane.textContent='Loading...';T[k]()}}},k)));
+ bar.append(h('button',{title:'Opens the visitor statistics dashboard in a new tab',on:{click:()=>window.open('stats.html','_blank','noopener')}},'📊 Open site statistics'));
  b.append(bar,pane);T[keys[0]]();
 }
 function about(b){
