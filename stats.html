@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luni-OS Stats</title>
+<style>
+  :root{--bg:#0b0f14;--panel:#121923;--line:#223042;--text:#d7e3f0;--dim:#7d93a8;--accent:#4ade80;--accent2:#38bdf8;--warn:#fbbf24;--bad:#f87171;color-scheme:dark}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Consolas,"Courier New",monospace}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+  h1{font-size:17px;margin:0;color:var(--accent)}
+  h1 small{color:var(--dim);font-weight:normal;margin-left:6px;font-size:12px}
+  .ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .badge{padding:2px 8px;border:1px solid var(--line);border-radius:10px;color:var(--dim);font-size:12px;white-space:nowrap}
+  .badge.live{color:var(--accent);border-color:var(--accent)}
+  .badge.err{color:var(--bad);border-color:var(--bad)}
+  button,select{font:inherit;color:var(--text);background:#0e151e;border:1px solid var(--line);padding:5px 10px;border-radius:4px;cursor:pointer;max-width:200px}
+  button:hover,select:hover{border-color:var(--accent)}
+  nav{display:flex;gap:2px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;z-index:5}
+  nav button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:10px 14px;color:var(--dim);white-space:nowrap}
+  nav button.on{color:var(--accent);border-bottom-color:var(--accent)}
+  main{padding:16px;max-width:1150px;margin:auto}
+  .tab{display:none}.tab.on{display:block}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px}
+  .card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
+  .card .l{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  .card .v{font-size:26px;color:var(--accent2);line-height:1.2}
+  .card .s{color:var(--dim);font-size:12px}
+  .two{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));margin-bottom:12px}
+  h2{font-size:12px;margin:0 0 10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+  .bars{display:flex;align-items:flex-end;gap:2px;height:130px}
+  .bar{flex:1;background:var(--accent2);min-height:2px;border-radius:2px 2px 0 0;position:relative}
+  .bar:hover{background:var(--accent)}
+  .bar:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#000;border:1px solid var(--line);padding:2px 6px;white-space:nowrap;font-size:11px;z-index:3}
+  .bars.a .bar{background:var(--accent)}.bars.w .bar{background:var(--warn)}
+  .axis{display:flex;justify-content:space-between;color:var(--dim);font-size:11px;margin-top:4px}
+  .row{display:flex;align-items:center;gap:10px;padding:3px 0;border-bottom:1px dashed var(--line)}
+  .row:last-child{border:0}
+  .row .k{flex:0 1 46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .rb{flex:1;height:6px;background:#0e151e;border-radius:3px;overflow:hidden}
+  .row .rb i{display:block;height:100%;background:var(--accent2)}
+  .row span:last-child{min-width:34px;text-align:right}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{color:var(--dim);text-align:left;font-weight:normal;font-size:11px;text-transform:uppercase;padding:4px 8px 4px 0;border-bottom:1px solid var(--line)}
+  td{padding:5px 8px 5px 0;border-bottom:1px dashed var(--line);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  tr.click{cursor:pointer}tr.click:hover td{color:var(--accent)}
+  .scroll{overflow-x:auto}
+  .heat{display:grid;grid-template-columns:34px repeat(24,1fr);gap:2px;min-width:560px}
+  .heat div{height:20px;border-radius:2px;font-size:10px;color:var(--dim);text-align:center}
+  .heat .c{background:rgba(74,222,128,.06)}
+  svg.ln{width:100%;height:130px;display:block}
+  svg.ln .gl{stroke:var(--line);stroke-width:1}
+  svg.ln .pl{fill:none;stroke:var(--accent2);stroke-width:2}
+  svg.ln circle{fill:var(--accent2)}
+  svg.ln text{fill:var(--dim);font-size:10px}
+  .note{color:var(--dim);font-size:12px}
+  .err{color:var(--bad)}
+  #msg{margin-bottom:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Luni-OS Stats <small>buniluni.github.io/Luni-OS</small></h1>
+  <div class="ctl">
+    <span id="mode" class="badge">connecting</span>
+    <span id="updated" class="badge">-</span>
+    <select id="range" title="Time range">
+      <option value="24h">Last 24 hours</option><option value="7d" selected>Last 7 days</option>
+      <option value="30d">Last 30 days</option><option value="all">All time</option>
+    </select>
+    <select id="pagef" title="Page filter"><option value="all">All pages</option></select>
+    <button id="pause">Pause</button><button id="refresh">Refresh</button><button id="csv">CSV</button>
+  </div>
+</header>
+<nav id="tabs">
+  <button data-tab="overview" class="on">Overview</button><button data-tab="traffic">Traffic</button>
+  <button data-tab="pages">Pages</button><button data-tab="visitors">Visitors</button>
+  <button data-tab="perf">Performance</button><button data-tab="live">Live</button>
+</nav>
+<main>
+  <div id="msg" class="note"></div>
+
+  <section class="tab on" id="tab-overview">
+    <div class="grid" id="ov-cards"></div>
+    <div class="two">
+      <div class="panel"><h2>Per hour (last 24h)</h2><div class="bars" id="ov-hour"></div><div class="axis"><span>24h ago</span><span>now</span></div></div>
+      <div class="panel"><h2>Per day (last 30 days)</h2><div class="bars a" id="ov-day"></div><div class="axis"><span>30 days ago</span><span>today</span></div></div>
+    </div>
+    <div class="two">
+      <div class="panel"><h2>Per week (last 8 weeks)</h2><div class="bars w" id="ov-week"></div><div class="axis"><span>8 weeks ago</span><span>this week</span></div></div>
+      <div class="panel"><h2>Top pages (selected range)</h2><div id="ov-pages"></div><h2 style="margin-top:12px">Top referrers</h2><div id="ov-refs"></div></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-traffic">
+    <div class="grid" id="tr-cards"></div>
+    <div class="panel" style="margin-bottom:12px"><h2>When people visit (day &times; hour, your local time)</h2><div class="scroll"><div class="heat" id="tr-heat"></div></div></div>
+    <div class="two">
+      <div class="panel"><h2>Visits by hour of day</h2><div class="bars" id="tr-hod"></div><div class="axis"><span>12 AM</span><span>12 PM</span><span>11 PM</span></div></div>
+      <div class="panel"><h2>Visits by weekday</h2><div class="bars a" id="tr-dow"></div><div class="axis" id="tr-dowl"></div></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-pages">
+    <div class="panel"><h2>Pages (selected range). Click a row to filter everything to that page.</h2><div class="scroll" id="pg-table"></div></div>
+  </section>
+
+  <section class="tab" id="tab-visitors">
+    <div class="grid" id="vs-cards"></div>
+    <div class="two">
+      <div class="panel"><h2>Visits per visitor</h2><div id="vs-freq"></div><h2 style="margin-top:12px">Device type</h2><div id="vs-dev"></div></div>
+      <div class="panel"><h2>Browsers</h2><div id="vs-br"></div><h2 style="margin-top:12px">Device RAM</h2><div id="vs-ram"></div><h2 style="margin-top:12px">CPU cores</h2><div id="vs-cpu"></div></div>
+    </div>
+    <div class="panel"><h2>Most active visitors (anonymous IDs)</h2><div class="scroll" id="vs-top"></div></div>
+  </section>
+
+  <section class="tab" id="tab-perf">
+    <div class="grid" id="pf-cards"></div>
+    <div class="two">
+      <div class="panel"><h2>Page load time spread</h2><div id="pf-loadh"></div></div>
+      <div class="panel"><h2>JS memory (RAM) spread</h2><div id="pf-memh"></div><p class="note">Memory is only reported by Chrome and Edge visitors. A static site has no server RAM or CPU to measure.</p></div>
+    </div>
+    <div class="two">
+      <div class="panel"><h2>Avg load time per day (14d)</h2><svg class="ln" id="pf-loadl" viewBox="0 0 400 130" preserveAspectRatio="none"></svg></div>
+      <div class="panel"><h2>Avg JS memory per day (14d)</h2><svg class="ln" id="pf-meml" viewBox="0 0 400 130" preserveAspectRatio="none"></svg></div>
+    </div>
+    <div class="panel"><h2>Slowest loads (selected range)</h2><div class="scroll" id="pf-slow"></div></div>
+  </section>
+
+  <section class="tab" id="tab-live">
+    <div class="panel"><h2>Most recent visits</h2><div class="scroll" id="lv-table"></div></div>
+  </section>
+</main>
+
+<script>
+(function(){
+"use strict";
+const SB_URL="https://cyjyuvrarekwlefxcqui.supabase.co";
+const SB_KEY="sb_publishable_E2_jmyi7lsaceSdaVGeQAg_FvsDUTpb";
+const HOUR=3600e3, DAY=864e5, MAX_ROWS=50000, FIELDS="created_at,v,p,b,r,mem,load,dom,dm,cpu,w";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+let rows=[], total=null, lastRaw=null, truncated=false, paused=false, busy=false;
+const state={tab:"overview",range:"7d",page:"all"};
+
+/* ---------- data ---------- */
+function norm(r){r.t=Date.parse(r.created_at);r.p=((r.p||"/").replace(/index\.html$/,""))||"/";r.r=r.r||"";return r}
+function api(q,opt){return fetch(SB_URL+"/rest/v1/site_hits?"+q,Object.assign({headers:{apikey:SB_KEY}},opt||{}))}
+async function fail(res){
+  let t="";try{t=(await res.text()).slice(0,160)}catch(e){}
+  if(res.status===404||/PGRST205|does not exist/.test(t))return new Error("table site_hits not found (run the setup SQL)");
+  if(res.status===401||res.status===403)return new Error("permission denied (check the read policy on site_hits)");
+  return new Error("HTTP "+res.status+" "+t);
+}
+async function pull(){
+  if(lastRaw==null){
+    let acc=[];truncated=false;
+    for(let off=0;;off+=1000){
+      const res=await api("select="+FIELDS+"&order=created_at.desc&limit=1000&offset="+off);
+      if(!res.ok)throw await fail(res);
+      const ch=await res.json();acc=acc.concat(ch);
+      if(ch.length<1000)break;
+      if(off+1000>=MAX_ROWS){truncated=true;break}
+    }
+    acc.reverse();rows=acc.map(norm);
+  }else{
+    for(;;){
+      const res=await api("select="+FIELDS+"&order=created_at.asc&limit=1000&created_at=gt."+encodeURIComponent(lastRaw));
+      if(!res.ok)throw await fail(res);
+      const ch=await res.json();
+      rows=rows.concat(ch.map(norm));
+      if(ch.length)lastRaw=ch[ch.length-1].created_at;
+      if(ch.length<1000)break;
+    }
+  }
+  if(rows.length)lastRaw=rows[rows.length-1].created_at;
+  try{
+    const r=await api("select=id",{method:"HEAD",headers:{apikey:SB_KEY,Prefer:"count=exact"}});
+    const n=parseInt((r.headers.get("content-range")||"").split("/")[1],10);
+    total=isNaN(n)?null:n;
+  }catch(e){total=null}
+}
+
+/* ---------- helpers ---------- */
+const nums=(a,k)=>a.map(x=>x[k]).filter(x=>x!=null&&!isNaN(x));
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const avg=a=>a.length?sum(a)/a.length:null;
+const pct=(a,p)=>{if(!a.length)return null;const s=a.slice().sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p/100*s.length))]};
+const uniq=a=>{const s=new Set();a.forEach(x=>s.add(x.v));return s.size};
+const fmtMB=b=>b==null?"n/a":(b/1048576).toFixed(1)+" MB";
+const fmtMs=m=>m==null?"n/a":m>=1000?(m/1000).toFixed(2)+" s":Math.round(m)+" ms";
+const fmtN=n=>n==null?"-":n.toLocaleString();
+const hr12=h=>(h%12||12)+(h<12?" AM":" PM");
+function ago(t){const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return Math.floor(s)+"s ago";if(s<3600)return Math.floor(s/60)+"m ago";if(s<86400)return Math.floor(s/3600)+"h ago";return Math.floor(s/86400)+"d ago"}
+function sod(t){return new Date(t).setHours(0,0,0,0)}
+function count(items){const c={};items.forEach(x=>{c[x]=(c[x]||0)+1});return Object.keys(c).map(k=>[k,c[k]]).sort((a,b)=>b[1]-a[1])}
+function listRows(entries,limit){
+  const max=entries.length?entries[0][1]:1;
+  return entries.slice(0,limit||8).map(e=>'<div class="row"><span class="k" title="'+esc(e[0])+'">'+esc(e[0])+'</span><span class="rb"><i style="width:'+(e[1]/max*100)+'%"></i></span><span>'+fmtN(e[1])+'</span></div>').join("")||'<span class="note">no data</span>';
+}
+function bucketList(vals,edges,labels){
+  const c=new Array(labels.length).fill(0);
+  vals.forEach(v=>{let i=0;while(i<edges.length&&v>=edges[i])i++;c[i]++});
+  return labels.map((l,i)=>[l,c[i]]);
+}
+function card(l,v,s){return '<div class="card"><div class="l">'+l+'</div><div class="v">'+v+'</div><div class="s">'+(s||"&nbsp;")+'</div></div>'}
+function bars(id,counts,label){
+  const max=Math.max.apply(null,counts.concat([1]));
+  $(id).innerHTML=counts.map((c,i)=>'<div class="bar" style="height:'+Math.max(2,c/max*100)+'%" data-tip="'+esc(label(i))+': '+c+'"></div>').join("");
+}
+function line(id,vals,labels,fmt){
+  const svg=$(id),W=400,H=130,pad=18;
+  const ok=vals.filter(v=>v!=null);
+  if(!ok.length){svg.innerHTML='<text x="10" y="70">no data</text>';return}
+  const max=Math.max.apply(null,ok)||1,n=vals.length;
+  const X=i=>pad+(n===1?0:i/(n-1))*(W-pad*2), Y=v=>H-pad-(v/max)*(H-pad*2);
+  let pts=[],d="",out='<line class="gl" x1="'+pad+'" x2="'+(W-pad)+'" y1="'+(H-pad)+'" y2="'+(H-pad)+'"/><line class="gl" x1="'+pad+'" x2="'+(W-pad)+'" y1="'+pad+'" y2="'+pad+'"/>';
+  out+='<text x="'+pad+'" y="12">max '+esc(fmt(max))+'</text>';
+  vals.forEach((v,i)=>{if(v==null)return;pts.push(X(i)+","+Y(v));out+='<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="3"><title>'+esc(labels[i])+': '+esc(fmt(v))+'</title></circle>'});
+  out='<polyline class="pl" points="'+pts.join(" ")+'"/>'+out;
+  svg.innerHTML=out;
+}
+function tbl(head,body){return body.length?'<table><tr>'+head.map(h=>'<th>'+h+'</th>').join("")+'</tr>'+body.join("")+'</table>':'<span class="note">no data</span>'}
+
+/* ---------- filters ---------- */
+const pageRows=()=>state.page==="all"?rows:rows.filter(r=>r.p===state.page);
+const rangeMs=()=>({"24h":DAY,"7d":7*DAY,"30d":30*DAY,"all":Infinity})[state.range];
+const inRange=pr=>{const m=rangeMs(),now=Date.now();return m===Infinity?pr:pr.filter(r=>now-r.t<=m)};
+function rangeLabel(){return({"24h":"last 24 hours","7d":"last 7 days","30d":"last 30 days","all":"all time"})[state.range]}
+
+/* ---------- tabs ---------- */
+function overview(pr,rr){
+  const now=Date.now(), w=ms=>pr.filter(r=>now-r.t<=ms);
+  const h5=w(5*60e3),h1=w(HOUR),h24=w(DAY),h7=w(7*DAY),h30=w(30*DAY);
+  $("ov-cards").innerHTML=
+    card("Online now",uniq(h5),"visitors, last 5 min")+
+    card("Last hour",fmtN(h1.length),uniq(h1)+" unique")+
+    card("Last 24 hours",fmtN(h24.length),uniq(h24)+" unique")+
+    card("Last 7 days",fmtN(h7.length),uniq(h7)+" unique")+
+    card("Last 30 days",fmtN(h30.length),uniq(h30)+" unique")+
+    card("All time",fmtN(state.page==="all"&&total!=null?total:pr.length),uniq(pr)+" unique"+(truncated?" (recent 50k)":""));
+  const hc=new Array(24).fill(0);
+  h24.forEach(r=>{const i=23-Math.floor((now-r.t)/HOUR);if(i>=0)hc[i]++});
+  bars("ov-hour",hc,i=>new Date(now-(23-i)*HOUR).toLocaleString([],{weekday:"short",hour:"numeric"}));
+  const t0=sod(now),dc=new Array(30).fill(0),wc=new Array(8).fill(0);
+  pr.forEach(r=>{const di=Math.round((t0-sod(r.t))/DAY);if(di>=0&&di<30)dc[29-di]++;const wi=Math.floor(di/7);if(di>=0&&wi<8)wc[7-wi]++});
+  bars("ov-day",dc,i=>new Date(t0-(29-i)*DAY).toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"}));
+  bars("ov-week",wc,i=>{const e=7-i;return e===0?"This week (last 7 days)":e+" week"+(e>1?"s":"")+" ago"});
+  $("ov-pages").innerHTML=listRows(count(rr.map(r=>r.p)),6);
+  $("ov-refs").innerHTML=listRows(count(rr.map(r=>r.r||"(direct)")),6);
+}
+function traffic(pr,rr){
+  const g=Array.from({length:7},()=>new Array(24).fill(0)),hod=new Array(24).fill(0),dow=new Array(7).fill(0),days={};
+  rr.forEach(r=>{const d=new Date(r.t);g[d.getDay()][d.getHours()]++;hod[d.getHours()]++;dow[d.getDay()]++;const k=sod(r.t);days[k]=(days[k]||0)+1});
+  const max=Math.max.apply(null,[].concat.apply([],g).concat([1]));
+  let h='<div></div>';for(let i=0;i<24;i++)h+='<div>'+(i%3===0?(i%12||12):"")+'</div>';
+  for(let d=0;d<7;d++){h+='<div style="text-align:right;padding-right:4px">'+DN[d]+'</div>';
+    for(let i=0;i<24;i++){const c=g[d][i];h+='<div class="c" style="background:rgba(74,222,128,'+(c?0.12+0.88*c/max:0.06)+')" title="'+DN[d]+' '+hr12(i)+': '+c+'"></div>'}}
+  $("tr-heat").innerHTML=h;
+  bars("tr-hod",hod,i=>hr12(i));bars("tr-dow",dow,i=>DN[i]);
+  $("tr-dowl").innerHTML=DN.map(d=>"<span>"+d+"</span>").join("");
+  const bh=hod.indexOf(Math.max.apply(null,hod)),bd=dow.indexOf(Math.max.apply(null,dow));
+  const dk=Object.keys(days).sort((a,b)=>days[b]-days[a]);
+  const span=state.range==="all"?Math.max(1,Math.ceil((Date.now()-(rr[0]?rr[0].t:Date.now()))/DAY)):Math.round(rangeMs()/DAY);
+  $("tr-cards").innerHTML=
+    card("Visits in range",fmtN(rr.length),rangeLabel())+
+    card("Avg per day",(rr.length/span).toFixed(1),"over "+span+" day"+(span>1?"s":""))+
+    card("Busiest hour",rr.length?hr12(bh):"-",rr.length?hod[bh]+" visits":"")+
+    card("Busiest weekday",rr.length?DN[bd]:"-",rr.length?dow[bd]+" visits":"")+
+    card("Best day",dk.length?new Date(+dk[0]).toLocaleDateString([],{month:"short",day:"numeric"}):"-",dk.length?days[dk[0]]+" visits":"");
+}
+function pagesTab(pr,rr){
+  const by={};
+  rr.forEach(r=>{(by[r.p]=by[r.p]||[]).push(r)});
+  const list=Object.keys(by).sort((a,b)=>by[b].length-by[a].length);
+  $("pg-table").innerHTML=tbl(["Page","Views","Unique","Share","Avg load","Avg RAM"],list.map(p=>{
+    const a=by[p];return '<tr class="click" data-page="'+esc(p)+'"><td>'+esc(p)+'</td><td>'+fmtN(a.length)+'</td><td>'+uniq(a)+'</td><td>'+Math.round(a.length/rr.length*100)+'%</td><td>'+fmtMs(avg(nums(a,"load")))+'</td><td>'+fmtMB(avg(nums(a,"mem")))+'</td></tr>'}));
+}
+function visitors(pr,rr){
+  const first={};pr.forEach(r=>{if(first[r.v]==null||r.t<first[r.v])first[r.v]=r.t});
+  const per={};rr.forEach(r=>{(per[r.v]=per[r.v]||[]).push(r)});
+  const ids=Object.keys(per),start=state.range==="all"?null:Date.now()-rangeMs();
+  const nw=start==null?null:ids.filter(v=>first[v]>=start).length;
+  const avgv=ids.length?rr.length/ids.length:0;
+  $("vs-cards").innerHTML=
+    card("Unique visitors",fmtN(ids.length),rangeLabel())+
+    card("New",nw==null?"n/a":fmtN(nw),"first seen in range")+
+    card("Returning",nw==null?"n/a":fmtN(ids.length-nw),"seen before range")+
+    card("Visits / visitor",avgv.toFixed(1),"average")+
+    card("Total visitors ever",fmtN(Object.keys(first).length),truncated?"in recent 50k rows":"all recorded");
+  $("vs-freq").innerHTML=listRows(bucketList(ids.map(v=>per[v].length),[2,4,10],["1 visit","2-3 visits","4-9 visits","10+ visits"]),4);
+  const dev=rr.filter(r=>r.w).map(r=>r.w<600?"Phone":r.w<1024?"Tablet":"Desktop");
+  $("vs-dev").innerHTML=listRows(count(dev),4);
+  $("vs-br").innerHTML=listRows(count(rr.map(r=>r.b||"Unknown")),6);
+  $("vs-ram").innerHTML=listRows(count(nums(rr,"dm").map(x=>x>=8?"8 GB or more":x+" GB")),6);
+  $("vs-cpu").innerHTML=listRows(count(nums(rr,"cpu").map(x=>x+" cores")),6);
+  const top=ids.sort((a,b)=>per[b].length-per[a].length).slice(0,10);
+  $("vs-top").innerHTML=tbl(["ID","Visits","Pages","First seen","Last seen","Browser"],top.map(v=>{
+    const a=per[v],last=a[a.length-1];
+    return '<tr><td>'+esc(v)+'</td><td>'+a.length+'</td><td>'+new Set(a.map(x=>x.p)).size+'</td><td>'+new Date(first[v]).toLocaleDateString()+'</td><td>'+ago(last.t)+'</td><td>'+esc(last.b||"")+'</td></tr>'}));
+}
+function perf(pr,rr){
+  const ld=nums(rr,"load"),mem=nums(rr,"mem"),dom=nums(rr,"dom");
+  $("pf-cards").innerHTML=
+    card("Avg load",fmtMs(avg(ld)),ld.length+" samples")+
+    card("Median load",fmtMs(pct(ld,50)),"typical visit")+
+    card("Slow (p95)",fmtMs(pct(ld,95)),"95% load faster")+
+    card("Avg JS RAM",fmtMB(avg(mem)),mem.length+" samples")+
+    card("Peak JS RAM",fmtMB(mem.length?Math.max.apply(null,mem):null),"highest seen")+
+    card("Avg DOM nodes",dom.length?fmtN(Math.round(avg(dom))):"n/a","page elements");
+  $("pf-loadh").innerHTML=listRows(bucketList(ld,[500,1000,2000,4000],["Under 0.5 s","0.5 - 1 s","1 - 2 s","2 - 4 s","Over 4 s"]),5);
+  $("pf-memh").innerHTML=listRows(bucketList(mem.map(m=>m/1048576),[25,50,100,200],["Under 25 MB","25 - 50 MB","50 - 100 MB","100 - 200 MB","Over 200 MB"]),5);
+  const t0=sod(Date.now()),L=new Array(14).fill(null).map(()=>[]),M=new Array(14).fill(null).map(()=>[]),lab=[];
+  pr.forEach(r=>{const di=Math.round((t0-sod(r.t))/DAY);if(di>=0&&di<14){if(r.load!=null)L[13-di].push(r.load);if(r.mem!=null)M[13-di].push(r.mem)}});
+  for(let i=0;i<14;i++)lab.push(new Date(t0-(13-i)*DAY).toLocaleDateString([],{month:"short",day:"numeric"}));
+  line("pf-loadl",L.map(a=>a.length?avg(a):null),lab,fmtMs);
+  line("pf-meml",M.map(a=>a.length?avg(a):null),lab,fmtMB);
+  const slow=rr.filter(r=>r.load!=null).sort((a,b)=>b.load-a.load).slice(0,8);
+  $("pf-slow").innerHTML=tbl(["When","Page","Load","RAM","DOM","Browser"],slow.map(r=>'<tr><td>'+ago(r.t)+'</td><td>'+esc(r.p)+'</td><td>'+fmtMs(r.load)+'</td><td>'+fmtMB(r.mem)+'</td><td>'+(r.dom||"-")+'</td><td>'+esc(r.b||"")+'</td></tr>'));
+}
+function live(pr){
+  const last=pr.slice(-40).reverse();
+  $("lv-table").innerHTML=tbl(["When","Page","Visitor","Browser","From","Load","RAM"],last.map(r=>'<tr><td title="'+esc(new Date(r.t).toLocaleString())+'">'+ago(r.t)+'</td><td>'+esc(r.p)+'</td><td>'+esc(r.v)+'</td><td>'+esc(r.b||"")+'</td><td>'+esc(r.r||"(direct)")+'</td><td>'+fmtMs(r.load)+'</td><td>'+fmtMB(r.mem)+'</td></tr>'));
+}
+
+/* ---------- render / loop ---------- */
+function syncPageSelect(){
+  const sel=$("pagef"),cur=state.page,entries=count(rows.map(r=>r.p));
+  sel.innerHTML='<option value="all">All pages</option>'+entries.map(e=>'<option value="'+esc(e[0])+'">'+esc(e[0])+' ('+e[1]+')</option>').join("");
+  if(cur!=="all"&&!entries.some(e=>e[0]===cur))sel.innerHTML+='<option value="'+esc(cur)+'">'+esc(cur)+'</option>';
+  sel.value=cur;
+}
+function render(){
+  const pr=pageRows(),rr=inRange(pr);
+  const fn={overview:overview,traffic:traffic,pages:pagesTab,visitors:visitors,perf:perf,live:live}[state.tab];
+  fn(pr,rr);
+  $("updated").textContent="updated "+new Date().toLocaleTimeString();
+}
+async function load(){
+  if(busy)return;busy=true;
+  try{
+    await pull();
+    $("mode").textContent="live";$("mode").className="badge live";
+    $("msg").textContent=rows.length?(truncated?"Showing the most recent 50,000 visits.":""):"Connected, but no visits recorded yet. Load your site once and refresh.";
+    syncPageSelect();render();
+  }catch(e){
+    $("mode").textContent="error";$("mode").className="badge err";
+    $("msg").innerHTML='<span class="err">Could not load: '+esc(e.message)+'</span>';
+  }
+  busy=false;
+}
+function setTab(t){
+  state.tab=t;
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  document.querySelectorAll(".tab").forEach(s=>s.classList.toggle("on",s.id==="tab-"+t));
+  try{history.replaceState(null,"","#"+t)}catch(e){}
+  render();
+}
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(b)setTab(b.dataset.tab)};
+$("range").onchange=e=>{state.range=e.target.value;render()};
+$("pagef").onchange=e=>{state.page=e.target.value;render()};
+$("refresh").onclick=load;
+$("pause").onclick=()=>{paused=!paused;$("pause").textContent=paused?"Resume":"Pause"};
+$("pg-table").onclick=e=>{const tr=e.target.closest("tr[data-page]");if(!tr)return;state.page=tr.dataset.page;$("pagef").value=state.page;setTab("overview")};
+$("csv").onclick=()=>{
+  const rr=inRange(pageRows());
+  const cols=["created_at","v","p","b","r","mem","load","dom","dm","cpu","w"];
+  const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const csv=cols.join(",")+"\n"+rr.map(r=>cols.map(c=>q(r[c])).join(",")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download="luni-os-hits.csv";document.body.appendChild(a);a.click();a.remove();
+};
+const h=(location.hash||"").slice(1);
+if(["overview","traffic","pages","visitors","perf","live"].indexOf(h)>=0)state.tab=h;
+setTab(state.tab);
+load();
+setInterval(()=>{if(!paused&&!document.hidden)load()},30000);
+})();
+</script>
+</body>
+</html>
