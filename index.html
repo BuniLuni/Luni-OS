@@ -3,6 +3,22 @@
 <title>Luni's dumbass Thing</title>
 <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>/* Luni-OS stats tracker: logs one row per page load to Supabase table site_hits */
+(function(){try{
+if(location.hostname!=="buniluni.github.io")return;
+var U="https://cyjyuvrarekwlefxcqui.supabase.co/rest/v1/site_hits",K="sb_publishable_E2_jmyi7lsaceSdaVGeQAg_FvsDUTpb";
+var v=localStorage.getItem("luni_vid");if(!v){v=Math.random().toString(36).slice(2,10);localStorage.setItem("luni_vid",v)}
+function br(){var a=navigator.userAgent;return /Edg\//.test(a)?"Edge":/OPR\//.test(a)?"Opera":/Firefox\//.test(a)?"Firefox":/Chrome\//.test(a)?"Chrome":/Safari\//.test(a)?"Safari":"Other"}
+addEventListener("load",function(){setTimeout(function(){
+ var n=performance.getEntriesByType("navigation")[0]||{},m=performance.memory||{},r="";
+ try{r=document.referrer?new URL(document.referrer).host:""}catch(e){}
+ fetch(U,{method:"POST",keepalive:true,headers:{apikey:K,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({
+  v:v,p:location.pathname,b:br(),r:r,mem:m.usedJSHeapSize||null,load:Math.round(n.loadEventEnd||0)||null,
+  dom:document.getElementsByTagName("*").length,dm:navigator.deviceMemory||null,cpu:navigator.hardwareConcurrency||null,w:screen.width})}).catch(function(){});
+},0)});
+}catch(e){}})();
+</script>
+
 <style>
 :root{--bg:#2b1b4d;--win:#c9c2e8;--ink:#1a1033;--pink:#ff4fa3;--mint:#6ff2c5;--hi:#f4efff;--lo:#7d73a8}
 *{box-sizing:border-box}
